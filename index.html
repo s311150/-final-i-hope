@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>重力助推模擬</title>
+  <style>
+    body {
+      background: #000;
+      color: #fff;
+      font-family: Arial, sans-serif;
+      text-align: center;
+    }
+    canvas {
+      background: #111;
+      display: block;
+      margin: 10px auto;
+      border: 1px solid #555;
+    }
+    .controls {
+      margin: 10px auto;
+      width: 600px;
+      text-align: left;
+    }
+    label {
+      display: inline-block;
+      width: 150px;
+    }
+    input {
+      width: 100px;
+    }
+    button {
+      margin: 5px;
+      padding: 5px 15px;
+      font-size: 16px;
+    }
+  </style>
+</head>
+<body>
+  <h1>重力助推模擬 🚀</h1>
+  <canvas id="simCanvas" width="800" height="600"></canvas>
+
+  <div class="controls">
+    <h2>參數設定</h2>
+    <label>行星質量：</label><input type="number" id="planetMass" value="5000"><br>
+    <label>行星速度X：</label><input type="number" id="planetVx" value="0"><br>
+    <label>行星速度Y：</label><input type="number" id="planetVy" value="0"><br>
+    <label>飛船速度：</label><input type="number" id="shipSpeed" value="3"><br>
+    <label>飛船入射角(°)：</label><input type="number" id="shipAngle" value="0"><br>
+    <button onclick="startSim()">開始</button>
+    <button onclick="resetSim()">重置</button>
+  </div>
+
+  <h2 id="energy">動能: 0</h2>
+
+  <script>
+    const canvas = document.getElementById("simCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let planet, ship, running, trajectory;
+
+    function initSim() {
+      planet = {
+        x: canvas.width/2,
+        y: canvas.height/2,
+        vx: parseFloat(document.getElementById("planetVx").value),
+        vy: parseFloat(document.getElementById("planetVy").value),
+        mass: parseFloat(document.getElementById("planetMass").value),
+        radius: 20
+      };
+
+      let speed = parseFloat(document.getElementById("shipSpeed").value);
+      let angle = parseFloat(document.getElementById("shipAngle").value) * Math.PI/180;
+      ship = {
+        x: 100, 
+        y: canvas.height/2,
+        vx: speed * Math.cos(angle),
+        vy: speed * Math.sin(angle),
+        mass: 1
+      };
+
+      trajectory = [];
+      running = false;
+    }
+
+    function resetSim() {
+      initSim();
+      draw();
+    }
+
+    function startSim() {
+      running = true;
+    }
+
+    function update() {
+      if (!running) return;
+
+      // 更新行星位置
+      planet.x += planet.vx;
+      planet.y += planet.vy;
+
+      // 計算引力
+      let dx = planet.x - ship.x;
+      let dy = planet.y - ship.y;
+      let distSq = dx*dx + dy*dy;
+      let dist = Math.sqrt(distSq);
+      let G = 0.5; // 重力常數(可調)
+      let F = G * planet.mass * ship.mass / distSq;
+      let ax = F * dx / dist / ship.mass;
+      let ay = F * dy / dist / ship.mass;
+
+      // 更新飛船速度與位置
+      ship.vx += ax;
+      ship.vy += ay;
+      ship.x += ship.vx;
+      ship.y += ship.vy;
+
+      // 記錄軌跡
+      trajectory.push({x: ship.x, y: ship.y});
+      if (trajectory.length > 2000) trajectory.shift();
+
+      // 動能
+      let ke = 0.5 * ship.mass * (ship.vx*ship.vx + ship.vy*ship.vy);
+      document.getElementById("energy").innerText = "動能: " + ke.toFixed(2);
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 畫軌跡
+      ctx.beginPath();
+      ctx.strokeStyle = "lime";
+      for (let i=0; i<trajectory.length; i++) {
+        let p = trajectory[i];
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
+
+      // 畫行星
+      ctx.beginPath();
+      ctx.fillStyle = "blue";
+      ctx.arc(planet.x, planet.y, planet.radius, 0, Math.PI*2);
+      ctx.fill();
+
+      // 畫飛船
+      ctx.beginPath();
+      ctx.fillStyle = "red";
+      ctx.arc(ship.x, ship.y, 5, 0, Math.PI*2);
+      ctx.fill();
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    initSim();
+    loop();
+  </script>
+</body>
+</html>
